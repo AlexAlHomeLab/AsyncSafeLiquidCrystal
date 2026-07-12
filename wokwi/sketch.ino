@@ -1,6 +1,8 @@
 /*
- * Тест LiquidCrystalSafeAsync на Wokwi
+ * Сравнение LiquidCrystalSafeAsync и стандартной LiquidCrystal на Wokwi
  * Arduino Mega 2560 + LCD 2004, 4-bit режим без RW
+ *
+ * Выбор библиотеки: lcd_config.h или env в platformio.ini
  *
  * Пины LCD (PORTE):
  *   RS=30, EN=32, D4=33, D5=34, D6=35, D7=36
@@ -13,20 +15,27 @@
  * Шаговые (PORTA): STEP_X=22, STEP_Y=24, DIR_X=26, DIR_Y=28
  */
 
-#include "LiquidCrystalSafeAsync.h"
+#include "lcd_config.h"
 #include <avr/pgmspace.h>
 #include <avr/interrupt.h>
 
+#if defined(USE_LCD_SAFE_ASYNC)
+#include "LiquidCrystalSafeAsync.h"
 LiquidCrystalSafeAsync lcd(30, 32, 33, 34, 35, 36);
+#elif defined(USE_LCD_STANDARD)
+#include <LiquidCrystal.h>
+LiquidCrystal lcd(30, 32, 33, 34, 35, 36);
+#endif
 
 #define MARQUEE_LEN 200
 #define MARQUEE_ROW 1
 
-#define SPINDLE_RPM_MIN         100UL
+#define SPINDLE_RPM_MIN         500UL
 #define SPINDLE_RPM_MAX         1000UL
 #define ENCODER_PPR             3000UL
 #define RAMP_MS                 120000UL
 #define RAMP_TIMER_HZ           10
+#define RAMP_STEP               10UL
 
 #define STEPS_PER_MM            1600L
 #define CIRCLE_RADIUS_MM        100L
@@ -94,7 +103,7 @@ static void formatMm3(int32_t steps, char *buf, uint8_t bufLen)
 volatile uint32_t encRevCount = 0;
 volatile uint32_t encPulseCount = 0;
 volatile uint32_t encIntervalUs = 0;
-volatile uint32_t encPeriodUs = 200000UL;
+volatile uint32_t encPeriodUs = 40UL;
 
 volatile int32_t stepPosX = CIRCLE_RADIUS_STEPS;
 volatile int32_t stepPosY = 0;
@@ -107,6 +116,7 @@ volatile uint32_t stepperHz = 0;
 volatile uint8_t rampPercent = 0;
 volatile bool statusDisplayDirty = true;
 
+#if defined(USE_LCD_SAFE_ASYNC)
 static void processLcd(unsigned long usBudget)
 {
     unsigned long start = micros();
@@ -114,6 +124,11 @@ static void processLcd(unsigned long usBudget)
         if (lcd.processQueue() < 0) break;
     }
 }
+#else
+static inline void processLcd(unsigned long)
+{
+}
+#endif
 
 static void showMarquee(uint16_t offset)
 {
@@ -126,12 +141,37 @@ static void showMarquee(uint16_t offset)
     lcd.print(window);
 }
 
+static void showTopLine()
+{
+    char line0[21];
+    uint32_t feed = plotterFeedMmMin;
+    char libTag;
+
+#if defined(USE_LCD_SAFE_ASYNC)
+    snprintf(line0, sizeof(line0), "Err:%lu F:%4lu",
+             lcd.getErrorCount(), feed);
+    libTag = 'A';
+#else
+    snprintf(line0, sizeof(line0), "F:%4lu mm/m", feed);
+    libTag = 'S';
+#endif
+
+    line0[19] = '\0';
+
+    lcd.setCursor(0, 0);
+    lcd.print(line0);
+    lcd.setCursor(19, 0);
+    lcd.print(libTag);
+}
+
 static void showCncStatus()
 {
     char line2[21];
     char line3[21];
     char xBuf[12];
     char yBuf[12];
+
+    showTopLine();
 
     uint32_t rev = encRevCount;
     int32_t posX;
@@ -344,10 +384,22 @@ ISR(TIMER3_COMPA_vect)
 
     uint32_t newRpm = SPINDLE_RPM_MIN +
         ((SPINDLE_RPM_MAX - SPINDLE_RPM_MIN) * elapsedMs) / RAMP_MS;
+    newRpm = (newRpm / RAMP_STEP) * RAMP_STEP;
+    if (newRpm < SPINDLE_RPM_MIN) {
+        newRpm = SPINDLE_RPM_MIN;
+    } else if (newRpm > SPINDLE_RPM_MAX) {
+        newRpm = SPINDLE_RPM_MAX;
+    }
     uint32_t newEncHz = rpmToEncoderHz(newRpm);
 
     uint32_t newFeedMmMin = PLOTTER_FEED_MM_MIN +
         ((PLOTTER_FEED_MM_MAX - PLOTTER_FEED_MM_MIN) * elapsedMs) / RAMP_MS;
+    newFeedMmMin = (newFeedMmMin / RAMP_STEP) * RAMP_STEP;
+    if (newFeedMmMin < PLOTTER_FEED_MM_MIN) {
+        newFeedMmMin = PLOTTER_FEED_MM_MIN;
+    } else if (newFeedMmMin > PLOTTER_FEED_MM_MAX) {
+        newFeedMmMin = PLOTTER_FEED_MM_MAX;
+    }
 
     spindleRpm = newRpm;
     spindleEncHz = newEncHz;
@@ -364,12 +416,11 @@ void setup()
 
     lcd.begin(20, 4);
 
-    lcd.setCursor(0, 0);
-    lcd.print("CNC LCD Load Test");
-
     showMarquee(0);
     showCncStatus();
+#if defined(USE_LCD_SAFE_ASYNC)
     lcd.flush();
+#endif
 
     initTimer1Encoder();
     initTimer5Stepper();
