@@ -1,0 +1,9 @@
+# Wokwi VS Code — Arduino Mega 2560
+# Сборка: compile.bat  или  pio run -e megaatmega2560_debug
+# Отладка: setup-debugger.bat, затем F1 → Wokwi: Start Simulator and Wait for Debugger, затем F5
+
+[wokwi]
+version = 1
+firmware = "build/megaatmega2560_debug/firmware.hex"
+elf = "build/megaatmega2560_debug/firmware.elf"
+gdbServerPort = 3333

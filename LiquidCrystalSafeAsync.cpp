@@ -157,7 +157,8 @@ void LiquidCrystalSafeAsync::initPorts()
     _data_in_pin = GET_PIN(_data_pins[0]);
     _data_mask = 0;
     for (int i = 0; i < _numDataPins; i++) {
-        _data_mask |= GET_MASK(_data_pins[i]);
+        _data_bit_masks[i] = GET_MASK(_data_pins[i]);
+        _data_mask |= _data_bit_masks[i];
     }
 
     #undef GET_PORT
@@ -216,7 +217,14 @@ inline void LiquidCrystalSafeAsync::fastSetData(uint8_t value)
 
 inline uint8_t LiquidCrystalSafeAsync::fastGetData()
 {
-    return *_data_in_pin & _data_mask;
+    uint8_t pinVal = *_data_in_pin;
+    uint8_t value = 0;
+    for (int i = 0; i < _numDataPins; i++) {
+        if (pinVal & _data_bit_masks[i]) {
+            value |= (1 << i);
+        }
+    }
+    return value;
 }
 
 inline void LiquidCrystalSafeAsync::fastPulseEnable()
@@ -232,9 +240,13 @@ inline void LiquidCrystalSafeAsync::fastPulseEnable()
 // ============================================
 void LiquidCrystalSafeAsync::sendNibble(uint8_t value, bool isHigh)
 {
-    // value — 4-битное значение (0-15)
-    uint8_t shifted = value << _data_shift;
-    fastSetData(shifted);
+    uint8_t portVal = *_data_out_port & ~_data_mask;
+    for (int i = 0; i < _numDataPins; i++) {
+        if (value & (1 << i)) {
+            portVal |= _data_bit_masks[i];
+        }
+    }
+    *_data_out_port = portVal;
     fastPulseEnable();
 }
 
@@ -275,11 +287,11 @@ uint8_t LiquidCrystalSafeAsync::readByte(bool isStatus)
         // 4-битный режим: читаем старшую тетраду, затем младшую
         fastPulseEnable();
         delaySafe(1);
-        uint8_t high = (fastGetData() >> _data_shift) & 0x0F;
+        uint8_t high = fastGetData() & 0x0F;
 
         fastPulseEnable();
         delaySafe(1);
-        uint8_t low = (fastGetData() >> _data_shift) & 0x0F;
+        uint8_t low = fastGetData() & 0x0F;
 
         value = (high << 4) | low;
     } else {

@@ -114,6 +114,7 @@ private:
     volatile uint8_t* _data_out_port;
     volatile uint8_t* _data_in_pin;
     uint8_t _data_mask;
+    uint8_t _data_bit_masks[8];
 
     uint8_t _cols, _rows, _numlines;
     uint8_t _displayfunction, _displaycontrol, _displaymode;

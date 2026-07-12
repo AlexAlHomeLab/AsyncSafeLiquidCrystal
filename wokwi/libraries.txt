@@ -1,0 +1,2 @@
+# Локальная библиотека LiquidCrystalSafeAsync включена в проект
+# (LiquidCrystalSafeAsync.h / LiquidCrystalSafeAsync.cpp в этой папке)

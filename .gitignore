@@ -7,8 +7,12 @@
 *.map
 *.sym
 
-# Arduino IDE
+# Arduino IDE / PlatformIO build output
 build/
+!wokwi/build/.gitkeep
+
+# Wokwi debugger tools (run wokwi/setup-debugger.bat)
+wokwi/tools/avr-gdb/*.exe
 
 # PlatformIO
 .pio/

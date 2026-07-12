@@ -1,0 +1,2 @@
+https://github.com/duinoWitchery/hd44780
+https://github.com/paulo-raca/Arduino_AsyncLiquidCrystal
