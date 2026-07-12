@@ -1,0 +1,29 @@
+# Build artifacts
+*.o
+*.elf
+*.hex
+*.eep
+*.lss
+*.map
+*.sym
+
+# Arduino IDE
+build/
+
+# PlatformIO
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*~
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Internal context exports
+KubitDocContextAI_*.txt
